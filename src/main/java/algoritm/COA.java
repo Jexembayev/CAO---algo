@@ -13,11 +13,15 @@ public class COA {
     private final int nPacks;
     private int coyotesPerPack;
     private final double transitionProbability = 0.005;
+    private final Random rand;
 
-    public COA(int nPacks) {
+    public COA(int nPacks, Random rand) {
         if (nPacks <= 0)
             throw new IllegalArgumentException("Количество стай должно быть больше 0");
+        if (rand == null)
+            throw new IllegalArgumentException("Random must not be null");
         this.nPacks = nPacks;
+        this.rand = rand;
     }
 
     public void compile(int totalCoyotes) {
@@ -37,7 +41,6 @@ public class COA {
     }
 
     public void update(List<Agent> agents, FunctionLibrary.Function function) {
-        Random rand = new Random();
         List<List<Agent>> packs = getPacks(agents);
 
         for (List<Agent> pack : packs) {
@@ -83,7 +86,6 @@ public class COA {
     }
 
     public void transitionPacks(List<Agent> agents) {
-        Random rand = new Random();
         if (rand.nextDouble() < transitionProbability) {
             int p1 = rand.nextInt(nPacks);
             int p2 = rand.nextInt(nPacks);
@@ -100,14 +102,15 @@ public class COA {
     public static class Agent implements Cloneable {
         public double[] position;
         public double fitness;
-        double lowerBound = -10;
-        double upperBound = 10;
+        double[] lowerBounds;
+        double[] upperBounds;
 
-        public Agent(int dimensions) {
-            Random rand = new Random();
-            position = new double[dimensions];
-            for (int i = 0; i < dimensions; i++) {
-                position[i] = lowerBound + (upperBound - lowerBound) * rand.nextDouble();
+        public Agent(Random rand, double[] lowerBounds, double[] upperBounds) {
+            this.lowerBounds = lowerBounds;
+            this.upperBounds = upperBounds;
+            position = new double[lowerBounds.length];
+            for (int i = 0; i < position.length; i++) {
+                position[i] = lowerBounds[i] + (upperBounds[i] - lowerBounds[i]) * rand.nextDouble();
             }
             fitness = Double.MAX_VALUE;
         }
@@ -115,20 +118,19 @@ public class COA {
         public Agent(Agent other) {
             this.position = Arrays.copyOf(other.position, other.position.length);
             this.fitness = other.fitness;
+            this.lowerBounds = other.lowerBounds;
+            this.upperBounds = other.upperBounds;
         }
 
         public void clipBounds() {
             for (int i = 0; i < position.length; i++) {
-                position[i] = Math.max(lowerBound, Math.min(upperBound, position[i]));
+                position[i] = Math.max(lowerBounds[i], Math.min(upperBounds[i], position[i]));
             }
         }
 
         @Override
         protected Agent clone() {
-            Agent copy = new Agent(position.length);
-            copy.position = Arrays.copyOf(this.position, this.position.length);
-            copy.fitness = this.fitness;
-            return copy;
+            return new Agent(this);
         }
     }
 }
